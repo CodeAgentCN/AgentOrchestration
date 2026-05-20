@@ -29,12 +29,55 @@ def task(name: Optional[str] = None, retries: int = 0, timeout: int = 300):
     return decorator
 
 
+def validate_version(version: str) -> str:
+    """Validate that a version string follows semantic versioning (MAJOR.MINOR.PATCH).
+
+    Accepts optional pre-release and build metadata suffixes
+    (e.g. '1.0.0-alpha.1', '2.0.0+build.42', '0.0.1-rc.1+build.100').
+
+    Args:
+        version: Version string to validate.
+
+    Returns:
+        The validated version string.
+
+    Raises:
+        TypeError: If version is not a string.
+        ValueError: If version does not match semantic version format.
+    """
+    import re
+    if not isinstance(version, str):
+        raise TypeError(f"version must be a string, got {type(version).__name__}")
+    semver_pattern = (
+        r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+        r"(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)"
+        r"(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?"
+        r"(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$"
+    )
+    if not re.match(semver_pattern, version):
+        raise ValueError(
+            f"version must be a valid semantic version (e.g. '1.0.0'), got '{version}'"
+        )
+    return version
+
+
 def agent(name: str, version: str = "1.0.0", description: str = ""):
-    """Decorator for marking a class as an agent definition."""
+    """Decorator for marking a class as an agent definition.
+
+    Args:
+        name: Agent name (required).
+        version: Semantic version string (default: '1.0.0').
+        description: Optional description.
+
+    Raises:
+        ValueError: If version is not a valid semantic version string.
+    """
+    validated_version = validate_version(version)
+
     def decorator(cls: type) -> type:
         cls.__agent_config__ = {
             "name": name,
-            "version": version,
+            "version": validated_version,
             "description": description,
         }
         return cls
