@@ -17,6 +17,12 @@ class TestMetricsCollector:
         snapshot = self.metrics.snapshot()
         assert snapshot["gauges"]["memory.usage"] == 85.5
 
+    def test_gauge_rejects_non_numeric(self):
+        with pytest.raises(TypeError, match="must be numeric"):
+            self.metrics.gauge("bad.value", "string_val")
+        with pytest.raises(TypeError, match="must be numeric"):
+            self.metrics.gauge("bad.value", None)
+
     def test_observe(self):
         self.metrics.observe("response.time", 0.5)
         self.metrics.observe("response.time", 1.5)
