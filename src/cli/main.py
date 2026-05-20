@@ -5,11 +5,15 @@ import sys
 from src.common.config import Config
 from src.common.logging import configure_logging
 
+VALID_OUTPUT_MODES = ["text", "json", "yaml"]
+
 
 def cli():
     parser = argparse.ArgumentParser(description="Agent Orchestrator CLI")
     parser.add_argument("--config", "-c", help="Path to config file")
     parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose output")
+    parser.add_argument("--output", "-o", choices=VALID_OUTPUT_MODES, default="text",
+                        help=f"Output mode (default: text). Choices: {', '.join(VALID_OUTPUT_MODES)}")
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
