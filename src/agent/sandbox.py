@@ -2,9 +2,15 @@
 
 import os
 import tempfile
-import resource
 from typing import Dict, Optional
 from pathlib import Path
+
+try:
+    import resource
+    HAS_RESOURCE = True
+except ImportError:
+    HAS_RESOURCE = False
+    resource = None  # type: ignore[assignment]
 
 
 class ResourceLimits:
@@ -37,11 +43,19 @@ class AgentSandbox:
         return self._sandboxes.get(agent_id)
 
     def apply_limits(self, agent_id: str, limits: ResourceLimits) -> None:
+        if not HAS_RESOURCE:
+            return
         try:
-            resource.setrlimit(resource.RLIMIT_CPU, (limits.cpu_time, limits.cpu_time))
+            resource.setrlimit(
+                resource.RLIMIT_CPU,
+                (limits.cpu_time, limits.cpu_time),
+            )
             mem_bytes = limits.memory_mb * 1024 * 1024
-            resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
-        except (ValueError, resource.error) as e:
+            resource.setrlimit(
+                resource.RLIMIT_AS,
+                (mem_bytes, mem_bytes),
+            )
+        except (ValueError, resource.error):
             pass
 
     def cleanup_all(self) -> None:

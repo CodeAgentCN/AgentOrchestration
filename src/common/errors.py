@@ -41,6 +41,21 @@ class ResourceExhaustedError(AgentOrchestratorError):
     def __init__(self, resource: str):
         super().__init__(f"Resource exhausted: {resource}")
 
+
+class MatrixExpansionError(AgentOrchestratorError):
+    """Raised when a matrix expansion violates configured limits."""
+    def __init__(
+        self,
+        message: str,
+        workflow_name: str = "",
+        current_count: int = 0,
+        max_allowed: int = 0,
+    ):
+        self.workflow_name = workflow_name
+        self.current_count = current_count
+        self.max_allowed = max_allowed
+        super().__init__(message)
+
 # 2019-01-25T13:21:06 update
 
 # 2019-02-15T19:31:32 update
