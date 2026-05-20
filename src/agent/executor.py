@@ -6,14 +6,23 @@ from typing import Any, Callable, Dict, Optional
 from uuid import uuid4
 
 
+class AgentStateError(Exception):
+    """Raised when an operation is attempted on an agent in an invalid state."""
+    pass
+
+
 class AgentExecutor:
-    def __init__(self, max_concurrent: int = 5):
+    def __init__(self, max_concurrent: int = 5, registry=None):
         self.max_concurrent = max_concurrent
         self._semaphore = asyncio.Semaphore(max_concurrent)
         self._active_tasks: Dict[str, asyncio.Task] = {}
         self._results: Dict[str, Any] = {}
+        self.registry = registry
 
     async def execute(self, agent_id: str, task: Dict[str, Any], handler: Callable) -> str:
+        # Check agent state before execution
+        if self.registry:
+            self._check_run_state(agent_id)
         execution_id = str(uuid4())
         async with self._semaphore:
             task_obj = asyncio.create_task(
@@ -28,6 +37,20 @@ class AgentExecutor:
             finally:
                 self._active_tasks.pop(execution_id, None)
         return execution_id
+
+    def _check_run_state(self, agent_id: str) -> None:
+        """Verify the agent is in a valid state for execution."""
+        if not self.registry:
+            return
+        agent = self.registry.get(agent_id)
+        if not agent:
+            raise AgentStateError(f"Agent '{agent_id}' not found")
+        status = agent.get("status", "unknown")
+        invalid_states = {"stopped", "failed", "terminated", "paused"}
+        if status in invalid_states:
+            raise AgentStateError(
+                f"Agent '{agent_id}' is in state '{status}', cannot execute tasks"
+            )
 
     async def _run_execution(self, exec_id: str, agent_id: str, task: Dict, handler: Callable) -> Any:
         start = time.time()

@@ -19,6 +19,18 @@ class RuntimeState(Enum):
 
 
 class AgentRuntime:
+    def _verify_run_state(self, agent_id: str) -> None:
+        """Verify agent is in valid state before processing."""
+        agent = None
+        if hasattr(self, 'registry') and self.registry:
+            agent = self.registry.get(agent_id)
+        if agent:
+            status = agent.get("status", "unknown")
+            if status in ("stopped", "failed", "terminated"):
+                from src.agent.executor import AgentStateError
+                raise AgentStateError(
+                    f"Agent {agent_id} is in state '{status}'"
+                )
     def __init__(self):
         self._processes: Dict[str, subprocess.Popen] = {}
         self._states: Dict[str, RuntimeState] = {}
