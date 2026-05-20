@@ -45,8 +45,43 @@ class AgentSandbox:
             pass
 
     def cleanup_all(self) -> None:
+        """Clean up all sandboxes deterministically.
+
+        Iterates through all sandboxes in a fixed order, ensuring each is
+        removed before proceeding. This prevents orphaned temp directories
+        from accumulating.
+        """
+        agent_ids = sorted(self._sandboxes.keys())
+        cleaned = 0
+        for agent_id in agent_ids:
+            if self.destroy(agent_id):
+                cleaned += 1
+        logger = __import__("logging").getLogger(__name__)
+        if cleaned:
+            logger.info("Cleaned %d sandbox directories deterministically", cleaned)
+
+    def cleanup_expired(self, max_age_seconds: int = 3600) -> int:
+        """Remove sandboxes whose temp dirs have not been accessed recently.
+
+        Checks directory access time (atime) for each sandbox's base path
+        and removes any older than *max_age_seconds*.
+
+        Returns the number of sandboxes removed.
+        """
+        import time
+        now = time.time()
+        cleaned = 0
         for agent_id in list(self._sandboxes.keys()):
-            self.destroy(agent_id)
+            sandbox = self._sandboxes.get(agent_id)
+            if sandbox and sandbox.exists():
+                try:
+                    atime = sandbox.stat().st_atime
+                    if now - atime > max_age_seconds:
+                        if self.destroy(agent_id):
+                            cleaned += 1
+                except OSError:
+                    pass
+        return cleaned
 
 # 2019-01-10T19:56:24 update
 
