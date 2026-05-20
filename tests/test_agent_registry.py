@@ -48,6 +48,34 @@ class TestAgentRegistry:
     def test_delete_nonexistent_agent(self):
         assert not self.registry.delete("nonexistent-id")
 
+    def test_record_capabilities(self):
+        agent_id = self.registry.register("worker-1", "worker.processor")
+        assert self.registry.record_capabilities(agent_id, {"queue": 5, "max_memory": 512})
+        caps = self.registry.get_worker_capabilities(agent_id)
+        assert caps is not None
+        assert caps["capabilities"]["queue"] == 5
+
+    def test_record_capabilities_nonexistent(self):
+        assert not self.registry.record_capabilities("bad-id", {})
+
+    def test_refresh_capabilities_increments_generation(self):
+        agent_id = self.registry.register("worker-1", "worker.processor")
+        self.registry.record_capabilities(agent_id, {"queue": 5})
+        gen1 = self.registry.get_worker_capabilities(agent_id)["generation"]
+        refreshed = self.registry.refresh_capabilities(agent_id)
+        assert refreshed["generation"] > gen1
+
+    def test_refresh_all_resets_all_workers(self):
+        a1 = self.registry.register("worker-1", "worker.processor")
+        a2 = self.registry.register("worker-2", "worker.analyzer")
+        self.registry.record_capabilities(a1, {"queue": 5})
+        self.registry.record_capabilities(a2, {"queue": 3})
+        count = self.registry.refresh_all_capabilities()
+        assert count == 2
+
+    def test_get_capabilities_nonexistent(self):
+        assert self.registry.get_worker_capabilities("ghost") is None
+
 # 2019-01-23T10:28:57 update
 
 # 2019-01-28T18:15:57 update

@@ -21,8 +21,11 @@ class AgentRegistry:
         self.storage_backend = storage_backend
         self._agents: Dict[str, Dict[str, Any]] = {}
         self._index: Dict[str, List[str]] = {}
+        self._worker_capabilities: Dict[str, Dict[str, Any]] = {}
+        self._generation: int = 0
 
-    def register(self, name: str, agent_type: str, config: Optional[Dict] = None) -> str:
+    def register(self, name: str, agent_type: str, config: Optional[Dict] = None,
+                 capabilities: Optional[Dict[str, Any]] = None) -> str:
         agent_id = str(uuid.uuid4())
         timestamp = time.time()
         self._agents[agent_id] = {
@@ -72,6 +75,54 @@ class AgentRegistry:
 
     def count(self) -> int:
         return len(self._agents)
+
+    def record_capabilities(self, agent_id: str, capabilities: Dict[str, Any]) -> bool:
+        """Record or update worker capabilities on connect/reconnect."""
+        if agent_id not in self._agents:
+            return False
+        self._worker_capabilities[agent_id] = {
+            "capabilities": capabilities,
+            "recorded_at": time.time(),
+            "generation": self._generation,
+        }
+        self._agents[agent_id]["updated_at"] = time.time()
+        return True
+
+    def refresh_capabilities(self, agent_id: str) -> Optional[Dict[str, Any]]:
+        """Refresh and return the cached capabilities for a reconnecting worker.
+
+        On reconnect, this increments the generation counter so downstream
+        consumers can detect stale cache entries.
+        """
+        if agent_id not in self._agents:
+            return None
+        self._generation += 1
+        caps = self._worker_capabilities.get(agent_id)
+        if caps is None:
+            return None
+        caps["generation"] = self._generation
+        caps["refreshed_at"] = time.time()
+        return dict(caps)
+
+    def get_worker_capabilities(self, agent_id: str) -> Optional[Dict[str, Any]]:
+        """Get the latest cached capabilities for a worker."""
+        caps = self._worker_capabilities.get(agent_id)
+        return dict(caps) if caps else None
+
+    def refresh_all_capabilities(self) -> int:
+        """Refresh all worker capabilities on global reconnect.
+
+        Returns the number of refreshed workers.
+        """
+        self._generation += 1
+        now = time.time()
+        refreshed = 0
+        for agent_id in list(self._worker_capabilities.keys()):
+            if agent_id in self._agents:
+                self._worker_capabilities[agent_id]["generation"] = self._generation
+                self._worker_capabilities[agent_id]["refreshed_at"] = now
+                refreshed += 1
+        return refreshed
 
 # 2019-01-29T11:24:49 update
 
