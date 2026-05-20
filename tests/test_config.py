@@ -32,6 +32,31 @@ class TestConfig:
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
 
+    def test_get_int_from_json(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text('{"limits": {"memory": 512, "timeout": 30}}')
+        config = Config(str(config_file))
+        assert config.get_int("limits.memory") == 512
+        assert config.get_int("limits.timeout") == 30
+
+    def test_get_int_from_string(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text('{"limits": {"memory": "1024"}}')
+        config = Config(str(config_file))
+        assert config.get_int("limits.memory") == 1024
+
+    def test_get_int_default(self):
+        config = Config()
+        assert config.get_int("nonexistent.key", 42) == 42
+        assert config.get_int("nonexistent.key") is None
+
+    def test_get_int_raises_on_invalid(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text('{"limits": {"desc": "not-a-number"}}')
+        config = Config(str(config_file))
+        with pytest.raises(TypeError, match="not a valid integer"):
+            config.get_int("limits.desc")
+
 # 2019-02-01T18:58:35 update
 
 # 2019-07-31T13:45:15 update

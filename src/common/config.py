@@ -44,6 +44,29 @@ class Config:
                 return default
         return current
 
+    def get_int(self, key: str, default: Optional[int] = None) -> Optional[int]:
+        """Get a config value as an integer.
+
+        Args:
+            key: Dot-separated config key path.
+            default: Default value if key is missing or not convertible.
+
+        Returns:
+            Integer value, or default if not found or not convertible.
+
+        Raises:
+            TypeError: If the value cannot be converted to int and no default is provided.
+        """
+        value = self.get(key)
+        if value is None:
+            return default
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            if default is not None:
+                return default
+            raise TypeError(f"Config value '{key}={value}' is not a valid integer")
+
     def set(self, key: str, value: Any) -> None:
         self._set_nested(key, value)
 
