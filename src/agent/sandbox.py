@@ -2,16 +2,51 @@
 
 import os
 import tempfile
-import resource
 from typing import Dict, Optional
 from pathlib import Path
+
+try:
+    import resource
+except ImportError:
+    resource = None  # Windows compatibility
+
+
+class ConfigError(Exception):
+    """Raised when a configuration operation is invalid."""
+    pass
 
 
 class ResourceLimits:
     def __init__(self, cpu_time: int = 60, memory_mb: int = 512, disk_mb: int = 100):
-        self.cpu_time = cpu_time
-        self.memory_mb = memory_mb
-        self.disk_mb = disk_mb
+        self.cpu_time = self._validate_limit("cpu_time", cpu_time, default=60)
+        self.memory_mb = self._validate_limit("memory_mb", memory_mb, default=512)
+        self.disk_mb = self._validate_limit("disk_mb", disk_mb, default=100)
+
+    @staticmethod
+    def _validate_limit(name: str, value: int, default: int) -> int:
+        """Validate a resource limit value.
+
+        Args:
+            name: Name of the limit (for error messages).
+            value: Value to validate.
+            default: Default value for reference in error messages.
+
+        Returns:
+            The validated integer value.
+
+        Raises:
+            ConfigError: If value is not a positive integer.
+        """
+        if not isinstance(value, int):
+            raise ConfigError(
+                f"Resource limit '{name}' must be an integer, "
+                f"got {type(value).__name__}"
+            )
+        if value <= 0:
+            raise ConfigError(
+                f"Resource limit '{name}' must be positive, got {value}"
+            )
+        return value
 
 
 class AgentSandbox:
@@ -37,6 +72,8 @@ class AgentSandbox:
         return self._sandboxes.get(agent_id)
 
     def apply_limits(self, agent_id: str, limits: ResourceLimits) -> None:
+        if resource is None:
+            return  # resource limits not supported on this platform
         try:
             resource.setrlimit(resource.RLIMIT_CPU, (limits.cpu_time, limits.cpu_time))
             mem_bytes = limits.memory_mb * 1024 * 1024
