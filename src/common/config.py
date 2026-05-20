@@ -5,6 +5,11 @@ import json
 from typing import Any, Dict, Optional
 
 
+class ConfigError(Exception):
+    """Raised when a configuration operation is invalid."""
+    pass
+
+
 class Config:
     def __init__(self, config_path: Optional[str] = None):
         self._data: Dict[str, Any] = {}
@@ -26,8 +31,15 @@ class Config:
     def _set_nested(self, key: str, value: Any) -> None:
         parts = key.split(".")
         current = self._data
-        for part in parts[:-1]:
-            if part not in current:
+        for i, part in enumerate(parts[:-1]):
+            if part in current:
+                if not isinstance(current[part], dict):
+                    path_so_far = ".".join(parts[:i+1])
+                    raise ConfigError(
+                        f"Cannot set '{key}': '{path_so_far}' is a scalar value "
+                        f"(type: {type(current[part]).__name__}), not a branch"
+                    )
+            else:
                 current[part] = {}
             current = current[part]
         current[parts[-1]] = value
