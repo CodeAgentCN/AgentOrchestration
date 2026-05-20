@@ -22,6 +22,13 @@ class AgentRegistry:
         self._agents: Dict[str, Dict[str, Any]] = {}
         self._index: Dict[str, List[str]] = {}
 
+    def __init__(self, storage_backend: str = "memory"):
+        self.storage_backend = storage_backend
+        self._agents: Dict[str, Dict[str, Any]] = {}
+        self._index: Dict[str, List[str]] = {}
+        self._handler_cache: Dict[str, Dict[str, str]] = {}
+        self._active_pins: Dict[str, Dict[str, str]] = {}
+
     def register(self, name: str, agent_type: str, config: Optional[Dict] = None) -> str:
         agent_id = str(uuid.uuid4())
         timestamp = time.time()
@@ -69,6 +76,28 @@ class AgentRegistry:
         if group in self._index and agent_id in self._index[group]:
             self._index[group].remove(agent_id)
         return True
+
+    def pin_handler(self, agent_id: str, handler_name: str) -> bool:
+        """Pin a resolved handler for the duration of a run."""
+        if agent_id not in self._agents:
+            return False
+        if agent_id not in self._active_pins:
+            self._active_pins[agent_id] = {}
+        self._active_pins[agent_id][handler_name] = self._agents[agent_id].get("version", "1.0.0")
+        return True
+
+    def get_pinned_handler(self, agent_id: str, handler_name: str) -> Optional[str]:
+        """Get a pinned handler version if it exists."""
+        if agent_id in self._active_pins:
+            return self._active_pins[agent_id].get(handler_name)
+        return None
+
+    def clear_pins(self, agent_id: str) -> bool:
+        """Clear all pinned handlers for an agent (after run completes)."""
+        if agent_id in self._active_pins:
+            del self._active_pins[agent_id]
+            return True
+        return False
 
     def count(self) -> int:
         return len(self._agents)
