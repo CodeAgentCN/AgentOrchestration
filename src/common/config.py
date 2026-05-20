@@ -78,6 +78,45 @@ class Config:
                 return default
         return current
 
+    def get_int(self, key: str, default: int = None) -> int:
+        """Get a configuration value as an integer.
+
+        Args:
+            key: Dot-separated configuration key.
+            default: Default value if key is not found (default: None).
+
+        Returns:
+            Integer value.
+
+        Raises:
+            ConfigError: If the value exists but is not a valid integer.
+            TypeError: If the default is not an integer and key is missing.
+        """
+        value = self.get(key, default)
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float):
+            int_val = int(value)
+            if int_val != value:
+                raise ConfigError(
+                    f"Value for '{key}' is float {value}, expected integer"
+                )
+            return int_val
+        if isinstance(value, str):
+            try:
+                return int(value)
+            except (ValueError, TypeError):
+                raise ConfigError(
+                    f"Value for '{key}' is '{value}', which cannot be "
+                    f"converted to integer"
+                )
+        if value is default:
+            return default
+        raise ConfigError(
+            f"Value for '{key}' has type {type(value).__name__}, "
+            f"expected integer"
+        )
+
     def set(self, key: str, value: Any) -> None:
         self._set_nested(key, value)
 

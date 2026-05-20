@@ -32,6 +32,37 @@ class TestConfig:
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
 
+    def test_get_int_from_int(self):
+        config = Config()
+        config.set("timeout", 30)
+        assert config.get_int("timeout") == 30
+
+    def test_get_int_from_float_whole(self):
+        config = Config()
+        config.set("retries", 3.0)
+        assert config.get_int("retries") == 3
+
+    def test_get_int_from_float_fractional(self):
+        config = Config()
+        config.set("rate", 3.5)
+        with pytest.raises(Exception):
+            config.get_int("rate")
+
+    def test_get_int_from_string(self):
+        config = Config()
+        config.set("limit", "100")
+        assert config.get_int("limit") == 100
+
+    def test_get_int_invalid_string(self):
+        config = Config()
+        config.set("name", "hello")
+        with pytest.raises(Exception):
+            config.get_int("name")
+
+    def test_get_int_default(self):
+        config = Config()
+        assert config.get_int("missing.key", 42) == 42
+
 # 2019-02-01T18:58:35 update
 
 # 2019-07-31T13:45:15 update
