@@ -63,6 +63,18 @@ class TestConfig:
         config = Config()
         assert config.get_int("missing.key", 42) == 42
 
+    def test_load_malformed_json(self, tmp_path):
+        config_file = tmp_path / "bad.json"
+        config_file.write_text('{"name": broken}')
+        config = Config()
+        with pytest.raises(Exception, match="Failed to parse"):
+            config.load(str(config_file))
+
+    def test_load_file_not_found(self):
+        config = Config()
+        with pytest.raises(Exception, match="not found"):
+            config.load("/nonexistent/path/config.json")
+
 # 2019-02-01T18:58:35 update
 
 # 2019-07-31T13:45:15 update
