@@ -16,12 +16,37 @@ class Config:
         with open(path) as f:
             self._data = json.load(f)
 
+    _BOOLEAN_TRUE_VALUES = {"true", "1", "yes"}
+    _BOOLEAN_FALSE_VALUES = {"false", "0", "no"}
+
+    def _coerce_value(self, value: str):
+        """Coerce string environment values into appropriate types.
+
+        Recognized boolean strings are converted to Python booleans.
+        Numeric strings are converted to int or float.
+        All other values remain as strings.
+        """
+        lower_val = value.strip().lower()
+        if lower_val in self._BOOLEAN_TRUE_VALUES:
+            return True
+        if lower_val in self._BOOLEAN_FALSE_VALUES:
+            return False
+        try:
+            return int(value)
+        except ValueError:
+            pass
+        try:
+            return float(value)
+        except ValueError:
+            pass
+        return value
+
     def _load_env_overrides(self) -> None:
         prefix = "AO_"
         for key, value in os.environ.items():
             if key.startswith(prefix):
                 config_key = key[len(prefix):].lower().replace("_", ".")
-                self._set_nested(config_key, value)
+                self._set_nested(config_key, self._coerce_value(value))
 
     def _set_nested(self, key: str, value: Any) -> None:
         parts = key.split(".")

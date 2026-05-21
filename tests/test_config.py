@@ -32,6 +32,55 @@ class TestConfig:
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
 
+    def test_env_bool_true_coercion(self, monkeypatch):
+        """AO_FEATURE_ENABLED=true should become boolean True."""
+        monkeypatch.setenv("AO_FEATURE_ENABLED", "true")
+        config = Config()
+        assert config.get("feature.enabled") is True
+
+    def test_env_bool_false_coercion(self, monkeypatch):
+        """AO_FEATURE_ENABLED=false should become boolean False."""
+        monkeypatch.setenv("AO_FEATURE_ENABLED", "false")
+        config = Config()
+        assert config.get("feature.enabled") is False
+
+    def test_env_bool_case_insensitive(self, monkeypatch):
+        """AO_DEBUG=True and AO_VERBOSE=FALSE should be case-insensitive."""
+        monkeypatch.setenv("AO_DEBUG", "True")
+        monkeypatch.setenv("AO_VERBOSE", "FALSE")
+        config = Config()
+        assert config.get("debug") is True
+        assert config.get("verbose") is False
+
+    def test_env_bool_numeric_aliases(self, monkeypatch):
+        """AO_FLAG=1 and AO_DISABLED=0 should coerce to booleans."""
+        monkeypatch.setenv("AO_FLAG", "1")
+        monkeypatch.setenv("AO_DISABLED", "0")
+        config = Config()
+        assert config.get("flag") is True
+        assert config.get("disabled") is False
+
+    def test_env_numeric_int_coercion(self, monkeypatch):
+        """AO_PORT=8080 should become int 8080."""
+        monkeypatch.setenv("AO_PORT", "8080")
+        config = Config()
+        assert config.get("port") == 8080
+        assert isinstance(config.get("port"), int)
+
+    def test_env_numeric_float_coercion(self, monkeypatch):
+        """AO_TIMEOUT=30.5 should become float 30.5."""
+        monkeypatch.setenv("AO_TIMEOUT", "30.5")
+        config = Config()
+        assert config.get("timeout") == 30.5
+        assert isinstance(config.get("timeout"), float)
+
+    def test_env_string_preserved(self, monkeypatch):
+        """AO_HOST=localhost should stay as string."""
+        monkeypatch.setenv("AO_HOST", "localhost")
+        config = Config()
+        assert config.get("host") == "localhost"
+        assert isinstance(config.get("host"), str)
+
 # 2019-02-01T18:58:35 update
 
 # 2019-07-31T13:45:15 update
