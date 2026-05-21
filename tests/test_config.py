@@ -1,5 +1,6 @@
 import pytest
-from src.common.config import Config
+import os
+from src.common.config import Config, CONFIG_OVERRIDE_ALLOWLIST
 
 
 class TestConfig:
@@ -31,6 +32,70 @@ class TestConfig:
         data = config.to_dict()
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
+
+    def test_env_override_true(self, monkeypatch):
+        monkeypatch.setenv("AO_FEATURE_ENABLED", "true")
+        config = Config()
+        assert config.get("feature.enabled") is True
+
+    def test_env_override_false(self, monkeypatch):
+        monkeypatch.setenv("AO_FEATURE_ENABLED", "false")
+        config = Config()
+        assert config.get("feature.enabled") is False
+
+    def test_env_override_1(self, monkeypatch):
+        monkeypatch.setenv("AO_DEBUG_MODE", "1")
+        config = Config()
+        assert config.get("debug.mode") is True
+
+    def test_env_override_0(self, monkeypatch):
+        monkeypatch.setenv("AO_DEBUG_MODE", "0")
+        config = Config()
+        assert config.get("debug.mode") is False
+
+    def test_env_override_non_bool_string(self, monkeypatch):
+        monkeypatch.setenv("AO_DATABASE_HOST", "localhost")
+        config = Config()
+        assert config.get("database.host") == "localhost"
+
+    def test_env_override_scope_skips_unknown(self, monkeypatch):
+        """Override #611: AO_ env vars not in allowlist should be skipped."""
+        monkeypatch.setenv("AO_AGENT_ID", "agent-123")
+        monkeypatch.setenv("AO_RUNTIME_SECRET", "s3cret")
+        config = Config()
+        assert config.get("agent.id") is None
+        assert config.get("runtime.secret") is None
+
+    def test_env_override_scope_allowlist(self, monkeypatch):
+        """Override #611: Only allowlisted keys should be imported."""
+        monkeypatch.setenv("AO_FEATURE_ENABLED", "true")
+        monkeypatch.setenv("AO_AGENT_ID", "should-be-ignored")
+        config = Config()
+        assert config.get("feature.enabled") is True
+        assert config.get("agent.id") is None
+
+    def test_load_rejects_oversized_file(self, tmp_path, monkeypatch):
+        """Override #738: Config.load should reject files larger than 10MB."""
+        # Monkeypatch os.path.getsize to return a size above the limit
+        import src.common.config as cfg
+        original_getsize = os.path.getsize
+
+        def fake_getsize(path):
+            return 15 * 1024 * 1024  # 15MB, above the 10MB limit
+
+        monkeypatch.setattr(os.path, "getsize", fake_getsize)
+        config_file = tmp_path / "huge.json"
+        config_file.write_text('{"key": "small_content"}')
+        config = Config()
+        with pytest.raises(ValueError, match="Config file too large"):
+            config.load(str(config_file))
+
+    def test_load_accepts_normal_file(self, tmp_path):
+        """Override #738: Normal-sized config files should load fine."""
+        config_file = tmp_path / "small.json"
+        config_file.write_text('{"key": "value"}')
+        config = Config(str(config_file))
+        assert config.get("key") == "value"
 
 # 2019-02-01T18:58:35 update
 

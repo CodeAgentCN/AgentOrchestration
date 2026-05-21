@@ -5,6 +5,26 @@ import json
 from typing import Any, Dict, Optional
 
 
+# Documented config override keys (allowlist for AO_ env vars)
+# Only these keys are imported from environment variables.
+# Add new keys here when adding documented AO_ config overrides.
+CONFIG_OVERRIDE_ALLOWLIST = {
+    "feature.enabled",
+    "debug.mode",
+    "database.host",
+    "database.port",
+    "log.level",
+    "log.format",
+    "server.host",
+    "server.port",
+    "worker.concurrency",
+    "worker.timeout",
+    "cache.ttl",
+    "retry.max_attempts",
+    "retry.backoff",
+}
+
+
 class Config:
     def __init__(self, config_path: Optional[str] = None):
         self._data: Dict[str, Any] = {}
@@ -13,6 +33,12 @@ class Config:
         self._load_env_overrides()
 
     def load(self, path: str) -> None:
+        max_size = 10 * 1024 * 1024  # 10 MB
+        size = os.path.getsize(path)
+        if size > max_size:
+            raise ValueError(
+                f"Config file too large: {size} bytes exceeds maximum {max_size} bytes"
+            )
         with open(path) as f:
             self._data = json.load(f)
 
@@ -21,6 +47,14 @@ class Config:
         for key, value in os.environ.items():
             if key.startswith(prefix):
                 config_key = key[len(prefix):].lower().replace("_", ".")
+                # Skip keys not in the documented allowlist
+                if config_key not in CONFIG_OVERRIDE_ALLOWLIST:
+                    continue
+                # Coerce boolean-like strings
+                if value.lower() in ("true", "1", "yes"):
+                    value = True
+                elif value.lower() in ("false", "0", "no"):
+                    value = False
                 self._set_nested(config_key, value)
 
     def _set_nested(self, key: str, value: Any) -> None:
