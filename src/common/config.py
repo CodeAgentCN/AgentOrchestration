@@ -2,7 +2,28 @@
 
 import os
 import json
-from typing import Any, Dict, Optional
+from typing import Any, Dict, FrozenSet, Optional
+
+
+# Documented allowlist of AO_ environment variables used for config overrides.
+# Only keys in this set are imported by _load_env_overrides; all other AO_
+# variables (e.g. AO_AGENT_ID, AO_RUN_ID) are runtime-only and ignored.
+_CONFIG_OVERRIDE_KEYS: FrozenSet[str] = frozenset({
+    "AO_LOG_LEVEL",
+    "AO_LOG_FORMAT",
+    "AO_API_KEY",
+    "AO_BASE_URL",
+    "AO_DB_URL",
+    "AO_REDIS_URL",
+    "AO_QUEUE_URL",
+    "AO_STORAGE_URL",
+    "AO_MAX_WORKERS",
+    "AO_TASK_TIMEOUT",
+    "AO_HEARTBEAT_INTERVAL",
+    "AO_METRICS_ENABLED",
+    "AO_TRACING_ENABLED",
+    "AO_DEBUG",
+})
 
 
 class Config:
@@ -19,7 +40,7 @@ class Config:
     def _load_env_overrides(self) -> None:
         prefix = "AO_"
         for key, value in os.environ.items():
-            if key.startswith(prefix):
+            if key.startswith(prefix) and key in _CONFIG_OVERRIDE_KEYS:
                 config_key = key[len(prefix):].lower().replace("_", ".")
                 self._set_nested(config_key, value)
 

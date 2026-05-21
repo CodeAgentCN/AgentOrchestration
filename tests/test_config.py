@@ -32,6 +32,22 @@ class TestConfig:
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
 
+    def test_env_override_allowlist_respected(self, monkeypatch):
+        """Only allowlisted AO_ variables should create config overrides."""
+        monkeypatch.setenv("AO_LOG_LEVEL", "DEBUG")
+        monkeypatch.setenv("AO_AGENT_ID", "agent-123")
+        monkeypatch.setenv("AO_RUN_ID", "run-456")
+        config = Config()
+        assert config.get("log.level") == "DEBUG"
+        assert config.get("agent.id") is None
+        assert config.get("run.id") is None
+
+    def test_env_override_non_ao_ignored(self, monkeypatch):
+        """Non-AO_ prefixed env vars must never appear in config."""
+        monkeypatch.setenv("MY_CUSTOM_VAR", "hello")
+        config = Config()
+        assert config.get("my.custom.var") is None
+
 # 2019-02-01T18:58:35 update
 
 # 2019-07-31T13:45:15 update
