@@ -31,6 +31,25 @@ class TestMetricsCollector:
         duration = self.metrics.stop_timer("operation")
         assert duration > 0.005
 
+    def test_timer_recorded_in_histogram(self):
+        self.metrics.start_timer("histo.op")
+        import time
+        time.sleep(0.005)
+        self.metrics.stop_timer("histo.op")
+        snapshot = self.metrics.snapshot()
+        assert snapshot["histograms"]["histo.op"]["count"] == 1
+
+    def test_timer_no_deadlock_on_consecutive_ops(self):
+        """Regression test: stop_timer must not deadlock by calling observe()
+        while holding the same non-reentrant lock."""
+        import time
+        for _ in range(100):
+            self.metrics.start_timer("fast.op")
+            time.sleep(0.001)
+            self.metrics.stop_timer("fast.op")
+        snapshot = self.metrics.snapshot()
+        assert snapshot["histograms"]["fast.op"]["count"] == 100
+
 # 2019-07-16T09:29:21 update
 
 # 2019-09-09T13:35:42 update
