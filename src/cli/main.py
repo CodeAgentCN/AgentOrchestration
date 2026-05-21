@@ -23,9 +23,11 @@ def cli():
     status_parser = subparsers.add_parser("status", help="Show agent status")
     status_parser.add_argument("--watch", "-w", action="store_true", help="Watch mode")
 
+    MAX_LOG_TAIL = 10000
+
     logs_parser = subparsers.add_parser("logs", help="View agent logs")
     logs_parser.add_argument("agent_id", help="Agent ID")
-    logs_parser.add_argument("--tail", "-t", type=int, default=50, help="Number of lines")
+    logs_parser.add_argument("--tail", "-t", type=int, default=50, help="Number of lines (max 10,000)")
 
     args = parser.parse_args()
 
@@ -41,7 +43,11 @@ def cli():
     elif args.command == "status":
         print("Checking agent status...")
     elif args.command == "logs":
-        print(f"Fetching logs for agent: {args.agent_id}")
+        tail = args.tail
+        if not (1 <= tail <= 10000):
+            print(f"Error: --tail must be between 1 and 10000, got {tail}")
+            sys.exit(1)
+        print(f"Fetching last {tail} lines for agent: {args.agent_id}")
     else:
         parser.print_help()
         sys.exit(1)
