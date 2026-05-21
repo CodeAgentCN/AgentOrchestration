@@ -4,6 +4,13 @@ import os
 import json
 from typing import Any, Dict, Optional
 
+try:
+    import yaml as _yaml
+
+    HAS_YAML = True
+except ImportError:
+    HAS_YAML = False
+
 
 class Config:
     def __init__(self, config_path: Optional[str] = None):
@@ -13,8 +20,27 @@ class Config:
         self._load_env_overrides()
 
     def load(self, path: str) -> None:
-        with open(path) as f:
-            self._data = json.load(f)
+        ext = os.path.splitext(path)[1].lower()
+        if ext in (".yaml", ".yml"):
+            if not HAS_YAML:
+                raise ValueError(
+                    "YAML config files require PyYAML. "
+                    "Install it with: pip install pyyaml"
+                )
+            with open(path) as f:
+                self._data = _yaml.safe_load(f)
+            if not isinstance(self._data, dict):
+                raise ValueError(
+                    f"YAML config must contain a top-level mapping, got {type(self._data).__name__}"
+                )
+        elif ext in (".json", ""):
+            with open(path) as f:
+                self._data = json.load(f)
+        else:
+            raise ValueError(
+                f"Unsupported config format: '{ext}'. "
+                f"Only .json and .yaml/.yml files are supported."
+            )
 
     def _load_env_overrides(self) -> None:
         prefix = "AO_"

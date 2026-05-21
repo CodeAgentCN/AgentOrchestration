@@ -32,6 +32,38 @@ class TestConfig:
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
 
+    def test_load_yaml_file(self, tmp_path):
+        """Override #1421: YAML config files should load correctly."""
+        config_file = tmp_path / "config.yaml"
+        config_file.write_text("app:\n  name: test\n  port: 8080\n")
+        config = Config(str(config_file))
+        assert config.get("app.name") == "test"
+        assert config.get("app.port") == 8080
+
+    def test_load_yml_extension(self, tmp_path):
+        """Override #1421: .yml extension should be supported."""
+        config_file = tmp_path / "config.yml"
+        config_file.write_text("database:\n  host: localhost\n  port: 5432\n")
+        config = Config(str(config_file))
+        assert config.get("database.host") == "localhost"
+        assert config.get("database.port") == 5432
+
+    def test_load_yaml_rejects_non_mapping(self, tmp_path):
+        """Override #1421: YAML file with a list (not mapping) should be rejected."""
+        config_file = tmp_path / "bad.yaml"
+        config_file.write_text("- item1\n- item2\n")
+        config = Config()
+        with pytest.raises(ValueError, match="top-level mapping"):
+            config.load(str(config_file))
+
+    def test_load_unsupported_extension(self, tmp_path):
+        """Override #1421: Unsupported file extensions should be rejected."""
+        config_file = tmp_path / "config.toml"
+        config_file.write_text("[section]\nkey = 'value'\n")
+        config = Config()
+        with pytest.raises(ValueError, match="Unsupported config format"):
+            config.load(str(config_file))
+
 # 2019-02-01T18:58:35 update
 
 # 2019-07-31T13:45:15 update
